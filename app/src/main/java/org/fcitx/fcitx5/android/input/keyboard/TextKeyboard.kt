@@ -23,13 +23,14 @@ import splitties.views.imageResource
 class TextKeyboard(
     context: Context,
     theme: Theme
-) : BaseKeyboard(context, theme, Layout) {
+) : BaseKeyboard(context, theme, KeyboardLayoutCodec.resolve(AppPrefs.getInstance().internal.customKeyboardLayout.getValue())) {
 
     enum class CapsState { None, Once, Lock }
 
     companion object {
         const val Name = "Text"
 
+        /** Built-in fallback layout retained for callers that need the original keyboard definition. */
         val Layout: List<List<KeyDef>> = listOf(
             listOf(
                 AlphabetKey("Q", "1"),

@@ -63,6 +63,11 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             nextWindow !is PickerWindow
         }
 
+    init {
+        // The settings editor can update the active layout without restarting the IME.
+        KeyboardLayoutChangeNotifier.register(this)
+    }
+
     private lateinit var keyboardView: FrameLayout
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
@@ -113,6 +118,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.onAttach()
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+        }
+    }
+
+    fun rebuildTextKeyboard() {
+        ContextCompat.getMainExecutor(service).execute {
+            val wasCurrent = currentKeyboardName == TextKeyboard.Name
+            if (wasCurrent) detachCurrentLayout()
+            keyboards.remove(TextKeyboard.Name)
+            if (wasCurrent) {
+                attachLayout(TextKeyboard.Name)
+                if (windowManager.isAttached(this)) notifyBarLayoutChanged()
+            }
         }
     }
 

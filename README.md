@@ -46,7 +46,7 @@ In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-con
 
 ### Implemented Features
 
-- Virtual Keyboard (layout not customizable yet)
+- Virtual Keyboard (custom key layouts can be edited in versioned JSON form; changes apply immediately)
 - Expandable candidate view
 - Clipboard management (plain text only)
 - Theming (custom color scheme, background image and dynamic color aka monet color after Android 12)
@@ -58,7 +58,6 @@ In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-con
 
 ### Planned Features
 
-- Customizable keyboard layout
 - More input methods (via plugin)
 
 ## Screenshots

@@ -17,6 +17,7 @@ import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
+import org.fcitx.fcitx5.android.input.keyboard.KeyboardLayoutCodec
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
@@ -31,6 +32,15 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     inner class Internal : ManagedPreferenceInternal(sharedPreferences) {
         val firstRun = bool("first_run", true)
         val lastSymbolLayout = string("last_symbol_layout", PickerWindow.Key.Symbol.name)
+        @Keep
+        private val customKeyboardLayoutListener = ManagedPreference.OnChangeListener<String> { _, _ ->
+            org.fcitx.fcitx5.android.input.keyboard.KeyboardLayoutChangeNotifier.notifyChanged()
+        }
+        /** JSON layout; invalid legacy values are handled by KeyboardLayoutCodec's safe fallback. */
+        val customKeyboardLayout = string("custom_keyboard_layout", KeyboardLayoutCodec.defaultJson).also {
+            // Rebuild the current text keyboard when a validated layout is saved in settings.
+            it.registerOnChangeListener(customKeyboardLayoutListener)
+        }
         val lastPickerType = string("last_picker_type", PickerWindow.Key.Emoji.name)
         val verboseLog = bool("verbose_log", false)
         val pid = int("pid", 0)

@@ -88,6 +88,8 @@ abstract class ManagedPreference<T : Any>(
 
         override fun setValue(value: String) {
             sharedPreferences.edit { putString(key, value) }
+            // Keep registered consumers in sync with direct writes as well as device-storage restore.
+            fireChange()
         }
 
         override fun getValue(): String {
