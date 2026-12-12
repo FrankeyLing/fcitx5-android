@@ -46,6 +46,7 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
             Timber.w("Voice input requires RECORD_AUDIO permission")
             return
         }
+        Timber.i("SenseVoice capture requested")
         recording.set(true)
         captureJob = service.lifecycleScope.launch(Dispatchers.IO) { captureUntilReleased() }
     }
@@ -53,11 +54,13 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
     /** Called by the space-key Up event; a short tap never reaches this method. */
     fun onSpaceReleased() {
         // Do not cancel the job here: it must flush one final recognition window.
+        Timber.d("SenseVoice capture release requested")
         recording.set(false)
     }
 
     /** Cancels a system-interrupted gesture without running final recognition. */
     fun onSpaceCancelled() {
+        Timber.d("SenseVoice capture cancelled")
         stop()
     }
 
@@ -76,6 +79,9 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
         var nativeHandle = 0L
         var recorder: AudioRecord? = null
         var recorderStarted = false
+        var sawSignal = false
+        var maxPeak = 0
+        var maxRms = 0.0
         try {
             val minBuffer = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
@@ -94,6 +100,7 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
             nativeHandle = runCatching {
                 SenseVoiceNative.nativeCreate(model.absolutePath, 2, "auto", true)
             }.getOrDefault(0L)
+            Timber.i("SenseVoice model load: success=${nativeHandle != 0L}")
             if (nativeHandle == 0L) {
                 Timber.e("Unable to load SenseVoice model: ${model.absolutePath}")
                 return@withContext
@@ -116,6 +123,7 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
             var nextDraftAt = SAMPLE_RATE / 2
             recorder.startRecording()
             recorderStarted = true
+            Timber.d("SenseVoice AudioRecord started: sampleRate=$SAMPLE_RATE")
             while (recording.get() && speech.size < SAMPLE_RATE * MAX_SECONDS) {
                 ensureActive()
                 val count = recorder.read(pcm, 0, pcm.size)
@@ -124,10 +132,17 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
                     break
                 }
                 for (i in 0 until count) speech.add(pcm[i])
-                if (speech.size >= nextDraftAt) {
+                val level = VoiceAudioGate.level(pcm.copyOf(count))
+                sawSignal = sawSignal || VoiceAudioGate.hasSignal(level)
+                maxPeak = maxOf(maxPeak, level.peak)
+                maxRms = maxOf(maxRms, level.rms)
+                if (speech.size >= nextDraftAt && sawSignal) {
                     val draft = runCatching {
                         SenseVoiceNative.nativeTranscribe(nativeHandle, speech.toShortArray()).orEmpty()
                     }.getOrDefault("")
+                    Timber.d(
+                        "SenseVoice draft: samples=${speech.size} peak=${maxPeak} rms=${"%.1f".format(maxRms)} chars=${draft.length}"
+                    )
                     if (draft.isNotEmpty()) {
                         withContext(Dispatchers.Main) { updateComposing(draft) }
                     }
@@ -136,9 +151,12 @@ class VoiceInputController(private val service: FcitxInputMethodService) {
             }
             recording.set(false)
             ensureActive()
-            val finalText = if (speech.isEmpty()) "" else runCatching {
+            val finalText = if (speech.isEmpty() || !sawSignal) "" else runCatching {
                 SenseVoiceNative.nativeTranscribe(nativeHandle, speech.toShortArray()).orEmpty()
             }.getOrDefault("")
+            Timber.i(
+                "SenseVoice final: samples=${speech.size} peak=${maxPeak} rms=${"%.1f".format(maxRms)} signal=$sawSignal chars=${finalText.length}"
+            )
             withContext(Dispatchers.Main) {
                 if (finalText.isNotEmpty()) {
                     // commitText recognizes the matching composing span and finishes it.
