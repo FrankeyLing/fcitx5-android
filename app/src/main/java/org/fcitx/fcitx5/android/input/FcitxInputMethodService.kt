@@ -51,6 +51,7 @@ import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
 import org.fcitx.fcitx5.android.core.FormattedText
+import org.fcitx.fcitx5.android.core.TextFormatFlag
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
@@ -65,6 +66,7 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
+import org.fcitx.fcitx5.android.input.voice.VoiceInputController
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -119,6 +121,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
+
+    /** Lazily creates the voice session only when the keyboard invokes it. */
+    val voiceInput by lazy { VoiceInputController(this) }
+
+    fun capabilityFlagsForVoice(): CapabilityFlags = capabilityFlags
 
     private val selection = CursorTracker()
 
@@ -725,6 +732,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        voiceInput.stop()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
         // initialSel{Start,End} is outdated. but it's the client app's responsibility to send
@@ -971,6 +979,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         ic.endBatchEdit()
     }
 
+    /** Updates the single composing span used for live voice drafts. */
+    fun setVoiceComposingText(text: String) {
+        updateComposingText(
+            if (text.isEmpty()) FormattedText.Empty else FormattedText(
+                arrayOf(text),
+                intArrayOf(TextFormatFlag.NoFlag.flag),
+                text.length
+            )
+        )
+    }
+
     /**
      * Finish composing text and leave cursor position as-is.
      * Also updates internal composing state of [FcitxInputMethodService].
@@ -1048,6 +1067,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        voiceInput.stop()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
@@ -1064,6 +1084,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        voiceInput.stop()
         Timber.d("onFinishInput")
         postFcitxJob {
             focus(false)
@@ -1084,6 +1105,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        voiceInput.stop()
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }

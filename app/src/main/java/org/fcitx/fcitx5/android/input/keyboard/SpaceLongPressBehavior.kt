@@ -11,5 +11,7 @@ enum class SpaceLongPressBehavior(override val stringRes: Int) : ManagedPreferen
     None(R.string.space_behavior_none),
     Enumerate(R.string.space_behavior_enumerate),
     ToggleActivate(R.string.space_behavior_activate),
-    ShowPicker(R.string.space_behavior_picker);
+    ShowPicker(R.string.space_behavior_picker),
+    /** Start offline SenseVoice capture while the space key remains held. */
+    Voice(R.string.space_behavior_voice);
 }

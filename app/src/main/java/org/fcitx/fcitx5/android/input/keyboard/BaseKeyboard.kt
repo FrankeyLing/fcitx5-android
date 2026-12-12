@@ -172,6 +172,19 @@ abstract class BaseKeyboard(
                                 true
                             }
                         }
+                        GestureType.Up -> {
+                            // Stop a voice hold before the normal click is evaluated. Returning
+                            // false keeps the short-tap space action unchanged.
+                            if (prefs.keyboard.spaceKeyLongPressBehavior.getValue() ==
+                                SpaceLongPressBehavior.Voice
+                            ) {
+                                onAction(
+                                    if (event.cancelled) KeyAction.SpaceCancelledAction
+                                    else KeyAction.SpaceReleasedAction
+                                )
+                            }
+                            false
+                        }
                         else -> false
                     }
                 }

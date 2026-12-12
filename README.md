@@ -47,6 +47,7 @@ In case you want Fcitx5 on other platforms: [macOS](https://github.com/fcitx-con
 ### Implemented Features
 
 - Virtual Keyboard (custom key layouts can be edited in versioned JSON form; changes apply immediately)
+- Optional offline SenseVoice Q4 voice input (hold space; model imported separately; see [voice input documentation](docs/sensevoice-voice-input.md))
 - Expandable candidate view
 - Clipboard management (plain text only)
 - Theming (custom color scheme, background image and dynamic color aka monet color after Android 12)

@@ -56,3 +56,6 @@
 [submodule "plugin/thai/src/main/cpp/fcitx5-libthai"]
 	path = plugin/thai/src/main/cpp/fcitx5-libthai
 	url = https://github.com/fcitx/fcitx5-libthai
+[submodule "app/src/main/cpp/third_party/SenseVoice.cpp"]
+	path = app/src/main/cpp/third_party/SenseVoice.cpp
+	url = https://github.com/lovemefan/SenseVoice.cpp.git

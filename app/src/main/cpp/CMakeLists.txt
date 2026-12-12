@@ -61,6 +61,56 @@ target_link_libraries(native-lib
         pinyin-customphrase
         )
 
+# Build the pinned SenseVoice.cpp runtime as a private static dependency.
+# Android uses CPU ggml only; optional desktop/GPU backends would add unsupported
+# toolchain requirements and are intentionally disabled here.
+set(SENSEVOICE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SenseVoice.cpp")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(GGML_STATIC ON CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(SENSE_VOICE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SENSE_VOICE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GGML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GGML_KOMPUTE OFF CACHE BOOL "" FORCE)
+set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE)
+set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+set(GGML_HIP OFF CACHE BOOL "" FORCE)
+set(GGML_SYCL OFF CACHE BOOL "" FORCE)
+set(GGML_OPENCL OFF CACHE BOOL "" FORCE)
+set(GGML_RPC OFF CACHE BOOL "" FORCE)
+set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+include_directories(
+        "${SENSEVOICE_ROOT}/sense-voice/csrc/third-party/ggml/include/ggml"
+        "${SENSEVOICE_ROOT}/sense-voice/csrc/third-party/ggml/src"
+        )
+add_subdirectory(
+        "${SENSEVOICE_ROOT}/sense-voice/csrc/third-party/ggml"
+        "${CMAKE_CURRENT_BINARY_DIR}/sensevoice-ggml"
+        EXCLUDE_FROM_ALL
+        )
+add_subdirectory(
+        "${SENSEVOICE_ROOT}/sense-voice/csrc"
+        "${CMAKE_CURRENT_BINARY_DIR}/sensevoice-core"
+        EXCLUDE_FROM_ALL
+        )
+
+# SenseVoice.cpp 1.4.0 still uses std::result_of in ThreadPool.h. Keep the
+# upstream core on C++17 while the host app remains on its configured standard.
+set_property(TARGET sense-voice-core PROPERTY CXX_STANDARD 17)
+set_property(TARGET sense-voice-core PROPERTY CXX_STANDARD_REQUIRED ON)
+
+add_library(sensevoice-jni SHARED sensevoice/sensevoice-jni.cpp)
+target_include_directories(sensevoice-jni PRIVATE
+        "${SENSEVOICE_ROOT}/sense-voice/csrc"
+        "${SENSEVOICE_ROOT}/sense-voice/csrc/third-party/ggml/include"
+        "${SENSEVOICE_ROOT}/sense-voice/csrc/third-party/ggml/src"
+        )
+target_link_libraries(sensevoice-jni PRIVATE sense-voice-core log)
+
 # copy module libraries from dependency lib
 add_custom_target(copy-fcitx5-modules
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

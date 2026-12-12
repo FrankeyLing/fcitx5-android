@@ -40,4 +40,8 @@ sealed class KeyAction {
     data class PickerSwitchAction(val key: PickerWindow.Key? = null) : KeyAction()
 
     data object SpaceLongPressAction : KeyAction()
+    /** Sent on a system-cancelled space gesture to discard voice capture. */
+    data object SpaceCancelledAction : KeyAction()
+    /** Sent on space-key release so hold-to-speak can stop capture before click handling. */
+    data object SpaceReleasedAction : KeyAction()
 }

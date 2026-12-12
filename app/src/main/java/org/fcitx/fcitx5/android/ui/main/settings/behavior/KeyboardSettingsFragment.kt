@@ -4,21 +4,73 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.behavior
 
+import android.Manifest
 import android.app.AlertDialog
+import android.content.pm.PackageManager
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardLayoutCodec
+import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
+import org.fcitx.fcitx5.android.input.voice.SenseVoiceModelManager
+import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
 import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.str
+import org.fcitx.fcitx5.android.utils.toast
 import splitties.views.setPaddingDp
 
-/** Settings entry for editing the versioned text-keyboard layout document. */
+/** Settings for the editable keyboard layout and the optional voice model. */
 class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().keyboard) {
+
+    private lateinit var modelLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var audioPermissionLauncher: ActivityResultLauncher<String>
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        modelLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val context = requireContext()
+            lifecycleScope.withLoadingDialog(context, R.string.importing) {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        SenseVoiceModelManager.installFromUri(context, uri)
+                    }
+                    context.toast(getString(R.string.sensevoice_model_imported, result.sha256))
+                } catch (failure: Throwable) {
+                    context.toast(failure)
+                }
+            }
+        }
+        audioPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                // The original preference change was rejected while permission was
+                // pending; persist Voice only after Android grants the permission.
+                AppPrefs.getInstance().keyboard.spaceKeyLongPressBehavior.setValue(
+                    SpaceLongPressBehavior.Voice
+                )
+                findPreference<ListPreference>(SPACE_LONG_PRESS_KEY)?.value =
+                    SpaceLongPressBehavior.Voice.name
+                requireContext().toast(R.string.sensevoice_permission_granted)
+            } else {
+                // Returning false from the preference listener leaves the previous
+                // legacy long-press behavior selected when the user rejects access.
+                requireContext().toast(R.string.sensevoice_permission_required)
+            }
+        }
+    }
 
     override fun onPreferenceUiCreated(screen: PreferenceScreen) {
         // Keep the editor in the existing virtual-keyboard settings page and preserve the old pref key.
@@ -27,6 +79,35 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             R.string.custom_keyboard_layout_summary,
             onClick = { showLayoutEditor() }
         )
+        screen.addPreference(
+            R.string.sensevoice_model_import,
+            R.string.sensevoice_model_import_summary,
+            onClick = { modelLauncher.launch(arrayOf("*/*")) }
+        )
+        screen.findPreference<ListPreference>(SPACE_LONG_PRESS_KEY)?.setOnPreferenceChangeListener {
+                _, newValue ->
+            if (newValue == SpaceLongPressBehavior.Voice.name &&
+                ContextCompat.checkSelfPermission(
+                    requireContext(), Manifest.permission.RECORD_AUDIO
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestVoicePermission()
+                false
+            } else {
+                true
+            }
+        }
+    }
+
+    private fun requestVoicePermission() {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.sensevoice_permission_title)
+            .setMessage(R.string.sensevoice_permission_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.grant_permission) { _, _ ->
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            .show()
     }
 
     private fun showLayoutEditor() {
@@ -85,5 +166,9 @@ class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                     dismiss()
                 }
             }
+    }
+
+    companion object {
+        private const val SPACE_LONG_PRESS_KEY = "space_long_press_behavior"
     }
 }

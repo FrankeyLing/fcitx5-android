@@ -180,8 +180,11 @@ class CommonKeyActionListener :
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.Voice -> service.voiceInput.onLongPressTriggered()
                     }
                 }
+                is KeyAction.SpaceCancelledAction -> service.voiceInput.onSpaceCancelled()
+                is KeyAction.SpaceReleasedAction -> service.voiceInput.onSpaceReleased()
                 else -> {}
             }
         }

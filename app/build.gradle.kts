@@ -22,6 +22,8 @@ android {
                 targets(
                     // jni
                     "native-lib",
+                    // offline SenseVoice JNI recognizer
+                    "sensevoice-jni",
                     // copy fcitx5 built-in addon libraries
                     "copy-fcitx5-modules",
                     // android specific modules

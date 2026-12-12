@@ -207,6 +207,14 @@
     <string name="space_behavior_enumerate">Enumerate input methods</string>
     <string name="space_behavior_activate">Toggle input method activate state</string>
     <string name="space_behavior_picker">Show input method picker dialog</string>
+    <string name="space_behavior_voice">Hold to speak with SenseVoice</string>
+    <string name="sensevoice_model_import">Import SenseVoice Q4 model</string>
+    <string name="sensevoice_model_import_summary">Choose the separately downloaded sense-voice-small-q4_k.gguf file. It is stored privately and is not bundled in the APK.</string>
+    <string name="sensevoice_model_imported">SenseVoice model imported. SHA-256: %1$s</string>
+    <string name="sensevoice_permission_title">Microphone access for SenseVoice</string>
+    <string name="sensevoice_permission_message">Holding the space key records audio locally for offline SenseVoice recognition. Audio is not uploaded.</string>
+    <string name="sensevoice_permission_required">Microphone access was not granted; the previous space-key behavior remains active.</string>
+    <string name="sensevoice_permission_granted">Microphone access granted. Hold space to speak.</string>
     <string name="show_lang_switch_key">Show language switch key</string>
     <string name="horizontal_candidate_style">Horizontal candidate style</string>
     <string name="horizontal_candidate_never_fill">Never fill width</string>
